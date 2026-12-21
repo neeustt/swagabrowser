@@ -4,7 +4,13 @@ version = "0.3.0"
 edition = "2024"
 
 [dependencies]
-windows={version="0.61",features=["Win32_UI_Input_KeyboardAndMouse"]}
+csv="1"
+zeroize="1"
+crx3="2.0.1"
+zip={version="4",default-features=false,features=["deflate"]}
+tempfile="3"
+base64="0.22"
+windows={version="0.61",features=["Win32_UI_Input_KeyboardAndMouse","Win32_Security_Cryptography","Win32_System_Com","Win32_System_Threading","Win32_System_ProcessStatus"]}
 webview2-com="0.38"
 wry="0.55"
 tao="0.34"
