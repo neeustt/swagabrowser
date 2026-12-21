@@ -1,0 +1,39 @@
+<!doctype html><meta charset=utf-8><html lang=ru>
+<style>
+*{box-sizing:border-box}body{overflow:hidden;margin:0;background:#101117;color:#f6f5fa;font:15px "Segoe UI";height:100vh}header{height:100px;padding:6px 15px;background:#191a22}nav,section{display:flex;align-items:center;gap:6px;height:44px}nav{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}button,input,label{font:inherit;border:0;border-radius:12px;padding:9px 14px;background:#262832;color:inherit;transition:.2s;white-space:nowrap}button,label{cursor:pointer}button:hover,label:hover{background:#414454;transform:translateY(-2px)}button:active{transform:scale(.94)}input{flex:1;min-width:0;outline:none;border:1px solid transparent}input:focus{border-color:#b9ff79;box-shadow:0 0 0 4px #b9ff7914}.on,b{color:#bcff78}.on{background:#34422e}nav button{padding:7px 12px;max-width:205px;text-overflow:ellipsis;overflow:hidden;flex-shrink:0}i{font-style:normal;float:right;margin-left:12px}main{height:calc(100vh - 100px);overflow:auto;background:radial-gradient(ellipse at 75% 0%,#393053,transparent 58%),radial-gradient(ellipse at 0% 100%,#1d3631,transparent 55%);padding:7vh max(8%, (100% - 810px)/2)}h1{font-size:clamp(54px,7vw,92px);letter-spacing:-.07em;margin:0 0 30px}small{color:#b4adcb;letter-spacing:3px}form{display:flex;gap:8px;margin-bottom:26px}form input{padding:18px;background:#ffffff10}form button{background:#bcff78;color:#162111;font-weight:bold}form button:hover{background:#daffb8}p{color:#babacc;line-height:1.6}#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}#list button{text-align:left;overflow:hidden;text-overflow:ellipsis;padding:16px}#list button,form,h1{animation:rise .45s ease-out}#msg{color:#bcff78;font-size:13px}@keyframes rise{from{opacity:0;transform:translateY(12px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<header><nav id=tabs></nav><section><button onclick="send('back')">←</button><button onclick="send('forward')">→</button><button onclick="send('reload')">↻</button><input id=bar placeholder="Поиск или адрес" onfocus="this.select()" onkeydown="if(event.key==='Enter')go(this)"><button title="Добавить закладку" onclick="send('save')">☆</button><button onclick="send('home')">Главная</button><span id=msg></span></section></header>
+<main><small>SWAGA / 01</small><h1>swaga<b>browser</b></h1>
+<form onsubmit="go(query);return false"><input autofocus id=query placeholder="Введите адрес или запрос для DuckDuckGo"><button>Открыть ↗</button></form>
+<section><label>↓ Импорт HTML<input hidden type=file accept=".htm,.html" onchange="readFile(this)"></label><button onclick="send('ext')">◇ Расширения</button></section>
+<p>Выберите HTML с закладками Chrome, Brave или Firefox.<br>Для установки расширения добавьте его распакованную папку в Extensions и перезапустите браузер. Используйте только доверенные расширения.</p>
+<h3>Закладки</h3><div id=list></div></main>
+<script>
+const send=s=>window.ipc.postMessage(s), urls={}
+let ids=[],current=0,timer
+function go(field){if(field.value.trim()){send('go '+field.value.trim());field.blur()}}
+async function readFile(el){const f=el.files[0];if(!f)return;if(f.size>16*1024*1024)msg.textContent='Лимит 16 МБ';else send('import '+await f.text());el.value=''}
+function item(parent,title,action,remove){
+ const btn=document.createElement('button')
+ if(remove){const x=document.createElement('i');x.textContent='×';x.onclick=e=>{e.stopPropagation();send(remove)};btn.append(x)}
+ btn.append(document.createTextNode(title));btn.onclick=()=>send(action);parent.append(btn);return btn
+}
+function page(id,u){urls[id]=u;render(current,ids)}
+function render(id,keys){
+ current=id;ids=keys;tabs.replaceChildren()
+ item(tabs,'✦  swaga','home').className=id?'':'on'
+ for(const k of keys){
+ let u=urls[k]||'',host;try{host=new URL(u).host}catch{}
+ let btn=item(tabs,host||'Загрузка…','switch '+k,'close '+k);btn.title=u;if(k===id){btn.className='on';btn.scrollIntoView({inline:'nearest',block:'nearest'})}
+ }
+ item(tabs,'＋','home')
+ if(document.activeElement!==bar)bar.value=urls[id]||''
+}
+function bookmarks(data,status){
+ list.replaceChildren();msg.textContent=status;clearTimeout(timer);timer=setTimeout(()=>msg.textContent='',2600)
+ for(const [u,title] of Object.entries(data))item(list,title||u,'go '+u,'remove '+u).title=u
+ if(!list.children.length)list.textContent='Нажмите ☆ на открытой странице, чтобы сохранить её здесь.'
+}
+send('ready')
+</script>
+
