@@ -1915,12 +1915,14 @@ dependencies = [
 
 [[package]]
 name = "swagabrowser"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "scraper",
  "serde_json",
  "tao",
  "url",
+ "webview2-com",
+ "windows",
  "winresource",
  "wry",
 ]
