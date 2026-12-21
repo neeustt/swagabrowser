@@ -2,7 +2,7 @@
 
 Браузер для Windows x64 на Rust, Tao и Wry с движком Microsoft Edge WebView2.
 
-**0.1.0 · экспериментальная версия**
+**0.2.0 · экспериментальная версия** · [Изменения](CHANGELOG.md) · [Идеи Дота](DOT.md) · [Релизы](https://github.com/neeustt/swagabrowser/releases)
 
 ## Запуск
 
@@ -24,4 +24,3 @@
     cargo build --release --locked
 
 Результат по умолчанию находится в target/release. GitHub Actions собирает EXE в артефакт Windows. Rust управляет окнами, вкладками, адресами и закладками. Встроенный интерфейс находится в src/ui.html.
-
