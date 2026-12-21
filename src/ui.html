@@ -45,7 +45,7 @@ nav .leave{animation:disappear .16s ease-in forwards;pointer-events:none}
 </style>
 <header>
 <button title="Назад" onclick="send('back')">‹</button><button title="Вперёд" onclick="send('forward')">›</button><button title="Обновить" onclick="send('reload')">↻</button>
-<span id=flag></span><nav id=tabs></nav><div id=drag onmousedown="if(!event.button)send('drag')" ondblclick="send('max')"></div>
+<button id=installStore hidden onclick="beginStore()">Установить</button><span id=flag></span><nav id=tabs></nav><div id=drag onmousedown="if(!event.button)send('drag')" ondblclick="send('max')"></div>
 <input id=bar placeholder="⌕   Поиск или адрес" onfocus="this.select()" onkeydown="if(event.key==='Enter')go(this)">
 <button id=star title="Закладка · Ctrl+D" onclick="send('save')">☆</button>
 <button title="Расширения" onclick="send('panel extensions')">♧</button><button title="Меню" onclick="send('panel menu')">☰</button><button title="Настройки" onclick="send('panel look')">☷</button>
@@ -92,7 +92,7 @@ function render(id,keys,side=secondary){secondary=side;document.querySelector("m
    if(changed&&k===id)btn.scrollIntoView({inline:'nearest',block:'nearest'})
  }
  if(changed||document.activeElement!==bar)bar.value=urls[id]||''
- if(changed&&!id){query.value='';query.focus()}
+ installStore.hidden=!storePage();if(typeof extrasRender==='function')extrasRender();if(changed&&!id){query.value='';query.focus()}
 }
 function bookmarks(data,status){saved=data;
  list.replaceChildren();msg.textContent=status;clearTimeout(timer);timer=setTimeout(()=>msg.textContent='',2600)

@@ -1,0 +1,22 @@
+nav button.coffeeOn:before{content:'☕';margin-right:5px}
+#sheet.extraCover{background:#0005}
+.extraPop{position:fixed;z-index:16;width:230px;border-radius:14px;padding:7px;background:var(--panel);box-shadow:0 12px 42px #0006;border:1px solid var(--border);animation:rise .14s ease}
+.extraPop strong{display:block;padding:9px}
+.extraPop button{display:flex;width:100%;text-align:left;align-items:center;gap:10px}
+.extraPop button:hover,.extraPop button.chosen{color:var(--fg);background:var(--active)}
+.hints{top:41px;width:min(510px,70vw);overflow:auto;max-height:70vh}
+.hints button div,.extraFile strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hints mark{color:var(--accent);background:none;font-weight:700}
+.extraIcon{background:var(--active);min-width:24px;border-radius:7px;text-align:center;padding:4px;color:var(--accent)}
+.extraGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:3px}
+.extraGrid.tabs{grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) 83px 133px}
+.extraGrid span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:7px}
+.extraGrid button,.extraFile button{padding:7px 8px;font-size:12px}
+.extraGrid>button{text-align:left}
+.extraFile{padding:10px;border-bottom:1px solid var(--border)}
+.extraFile strong,.extraFile small{display:block;padding:4px}
+.extraFile progress{display:block;width:100%;height:6px;accent-color:var(--accent);margin:7px 0}
+.extraList{overflow:auto}
+.extraList .extraGrid{min-width:480px}
+
+.extraIcon img{display:block;width:16px;height:16px}

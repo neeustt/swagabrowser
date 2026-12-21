@@ -1,4 +1,8 @@
 #![windows_subsystem = "windows"]
+mod extras;
+mod features;
+mod store;
+mod vault;
 use serde_json::json;
 use std::{collections::BTreeMap, fs, path::PathBuf};
 use tao::{
@@ -93,6 +97,7 @@ fn shortcuts(view: &WebView, proxy: tao::event_loop::EventLoopProxy<Msg>) {
                     let shift = GetKeyState(16) < 0;
                     let alt = GetKeyState(18) < 0;
                     let action = match (ctrl, shift, alt, k) {
+                        (true, false, false, 75) => "panel palette",
                         (true, true, false, 84) => "restore",
                         (true, true, false, 78) => "private",
                         (true, true, false, 46) => "panel data",
@@ -102,7 +107,7 @@ fn shortcuts(view: &WebView, proxy: tao::event_loop::EventLoopProxy<Msg>) {
                         (true, false, false, 76) => "address",
                         (true, false, false, 68) => "save",
                         (true, false, false, 72) => "panel history",
-                        (true, false, false, 74) => "downloads",
+                        (true, false, false, 74) => "panel downloads",
                         (true, false, false, 80) => "print",
                         (true, false, false, 82) | (_, _, false, 116) => "reload",
                         (true, false, false, 9) => "next",
@@ -134,6 +139,9 @@ fn shortcuts(view: &WebView, proxy: tao::event_loop::EventLoopProxy<Msg>) {
     }
 }
 enum Msg {
+    Package(Result<store::Package, String>),
+    Notice(String),
+    Installed(serde_json::Value),
     Command(String),
     Page(usize, String),
     Open(String),
@@ -141,6 +149,19 @@ enum Msg {
 fn main() {
     let private = std::env::args().any(|a| a == "--private");
     let root = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("swagabrowser");
+    let profile = std::env::args()
+        .find_map(|s| {
+            s.strip_prefix("--profile=")
+                .filter(|s| features::profile(s))
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| "Default".into());
+    let profile_dir = root.join("Profiles");
+    let root = if profile == "Default" {
+        root
+    } else {
+        root.join("Profiles").join(format!("p-{profile}"))
+    };
     let root = if private {
         std::env::temp_dir().join(format!("swaga-private-{}", std::process::id()))
     } else {
@@ -172,6 +193,7 @@ fn main() {
         .unwrap();
     let p = ev.create_proxy();
     let mut shell = WebContext::new(Some(root.join("Shell")));
+    let initial = std::cell::Cell::new(true);
     let ui = WebViewBuilder::new_with_web_context(&mut shell)
         .with_bounds(Rect {
             position: wry::dpi::PhysicalPosition::new(0, 0).into(),
@@ -180,10 +202,18 @@ fn main() {
         })
         .with_html(
             include_str!("ui.html")
-                .replace("/*THEME*/", include_str!("theme.css"))
-                .replace("/*SETTINGS*/", include_str!("settings.js")),
+                .replace(
+                    "/*THEME*/",
+                    concat!(include_str!("theme.css"), "\n", include_str!("extras.css")),
+                )
+                .replace(
+                    "/*SETTINGS*/",
+                    concat!(include_str!("settings.js"), "\n", include_str!("extras.js")),
+                ),
         )
-        .with_navigation_handler(|s| s == "about:blank" || s.starts_with("data:text/html"))
+        .with_navigation_handler(move |s| {
+            s == "about:blank" || (s.starts_with("data:text/html") && initial.replace(false))
+        })
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
         .with_ipc_handler(move |r| {
             let _ = p.send_event(Msg::Command(r.body().clone()));
@@ -214,23 +244,82 @@ fn main() {
             .unwrap_or_default()
     };
     let mut seq = 0usize;
+    let mut pending = None;
+    let mut busy = false;
+    let mut mini = None;
+    let shield = std::rc::Rc::new(std::cell::Cell::new(
+        prefs["shield"].as_bool().unwrap_or(true),
+    ));
+    let blocked = std::rc::Rc::new(std::cell::Cell::new(0usize));
+    let mut volumes = BTreeMap::<usize, u8>::new();
+    let vault_path = root.join("vault.dpapi");
+    let sessions = root.join("Sessions");
+    let _ = fs::create_dir_all(&sessions);
+    let mut recover = vec![];
+    if !private {
+        for entry in fs::read_dir(&sessions).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.extension().is_none_or(|s| s != "json") {
+                continue;
+            }
+            if let Ok(lock) = fs::OpenOptions::new()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(path.with_extension("lock"))
+            {
+                if lock.try_lock().is_ok() {
+                    if let Ok(links) =
+                        serde_json::from_slice::<Vec<String>>(&fs::read(&path).unwrap_or_default())
+                    {
+                        if links.iter().any(|u| http(u)) {
+                            recover.push((path, links));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let session = sessions.join(format!(
+        "{}-{}.json",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+    ));
+    let session_lock = fs::File::create(session.with_extension("lock")).ok();
+    if let Some(lock) = &session_lock {
+        let _ = lock.try_lock();
+    }
+    let mut extras = extras::Extras::new(&root, private, proxy.clone());
+    let mut was_game = false;
+    let mut last_snapshot = Vec::<String>::new();
     ev.run(move |e, _, flow| {
         *flow = ControlFlow::Wait;
-        let previous = active;
+        let _keep=&session_lock;let previous = active;
         let mut open = None;
         match e {
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
             } => {
-                *flow = ControlFlow::Exit;
+                let _=fs::remove_file(&session);let _=fs::remove_file(session.with_extension("lock"));*flow = ControlFlow::Exit;
                 return;
             }
             Event::WindowEvent {
                 event: WindowEvent::Resized(_),
                 ..
             } => {}
-            Event::UserEvent(Msg::Page(id, url)) => {
+            Event::UserEvent(Msg::Notice(msg))=>{let _=ui.evaluate_script(&format!("notifyUser({})",json!(msg)));return}
+Event::UserEvent(Msg::Installed(data))=>{let _=ui.evaluate_script(&format!("installed({data})"));return}
+Event::UserEvent(Msg::Package(result))=>{
+ busy=false;
+ match result{Ok(pkg)=>{let _=ui.evaluate_script(&format!("review({})",pkg.details));pending=Some(pkg);}
+ Err(err)=>{let _=ui.evaluate_script(&format!("notifyUser({})",json!(err)));}}
+ return
+}
+Event::UserEvent(Msg::Page(id, url)) => {
                 if !private && tabs.contains_key(&id) && http(&url) && history.last() != Some(&url)
                 {
                     history.push(url.clone());
@@ -240,12 +329,14 @@ fn main() {
                     let _ = fs::write(&hist, json!(history).to_string());
                 }
                 let _ = ui.evaluate_script(&format!("page({id},{})", json!(url)));
-                return;
+ if let (Some(t),Some(v))=(tabs.get(&id),volumes.get(&id)){let _=t.evaluate_script(&format!("document.querySelectorAll('video,audio').forEach(m=>m.volume={v}/100)"));}
             }
             Event::UserEvent(Msg::Open(u)) if http(&u) => open = Some(u),
             Event::UserEvent(Msg::Command(s)) => {
                 let (cmd, arg) = s.split_once(' ').unwrap_or((&s, ""));
-                let tab = tabs.get(&active);
+                if extras.command(cmd,arg,&tabs,active,&ui,&history,&marks){return}
+let tab = tabs.get(&active);
+let notify=|s:&str|{let _=ui.evaluate_script(&format!("notifyUser({})",json!(s)));};
                 if matches!(
                     cmd,
                     "go" | "home"
@@ -262,10 +353,57 @@ fn main() {
                     let _ = ui.evaluate_script("hide()");
                 }
                 match cmd {
-                    "prefs" => {
+                    "extraRefresh"=>{},
+"overlay"=>{overlay=true;}
+"downloadStore" if !private=>{
+ if busy{notify("Пакет уже загружается");return}
+ if tab.is_none(){notify("Сначала откройте любую страницу в обычной вкладке.");return}
+ let Some(id)=(if arg.is_empty(){tab.and_then(|v|v.url().ok()).and_then(|u|store::listing(&u))}else{store::listing(arg)})else{notify("Откройте карточку расширения в Chrome Web Store");return};
+ busy=true;pending=None;let dir=root.clone();let events=proxy.clone();
+ std::thread::spawn(move||{let result=store::download(&dir,&id).map_err(|e|e.to_string());let _=events.send_event(Msg::Package(result));});return
+}
+"cancelStore"=>{pending=None;return}
+"approveStore" if !private=>{
+ if let (Some(t),Some(pkg))=(tab,pending.take()){
+ if pkg.id!=arg{notify("Карточка изменилась. Повторите установку.");return}
+ if let Err(e)=store::install(t,pkg,&root,proxy.clone()){notify(&e.to_string());}
+ }return
+}
+"manageStore" if !private=>{
+ if let Some(view)=tabs.values().next(){if store::manage(view,arg.into(),&root,proxy.clone()).is_err(){notify("WebView2 не поддерживает менеджер расширений")}}
+ else{notify("Откройте сайт или магазин, чтобы загрузить профиль WebView2")}return
+}
+"vaultImport"|"vaultList"|"vaultShow" if !private=>{
+ if let Ok(mut vault)=vault::Vault::open(&vault_path){
+ if cmd=="vaultImport"{match vault.import(&vault_path,arg){Ok((n,m))=>notify(&format!("Добавлено: {n}. Пропущено: {m}")),Err(_)=>notify("Проверьте CSV: url, username, password. Изменения не сохранены.")}}
+ else if cmd=="vaultShow"{if let Some(pass)=arg.parse().ok().and_then(|i|vault.entry(i)){let _=ui.evaluate_script(&format!("showEntry({})",json!(pass)));}return}
+ let _=ui.evaluate_script(&format!("showAccounts({})",json!(vault.list())));
+ }else{notify("Не удалось открыть хранилище этого пользователя Windows")}return
+}
+"profile" if !private&&features::profile(arg)=>{if let Ok(exe)=std::env::current_exe(){let _=std::process::Command::new(exe).arg(format!("--profile={arg}")).spawn();}return}
+"resumeSession"|"forgetSession"=>{
+ let mut plans=std::mem::take(&mut recover);
+ if cmd=="resumeSession"{
+ for (i,(_,links)) in plans.iter().enumerate(){if i>0{
+ if let Ok(exe)=std::env::current_exe(){let _=std::process::Command::new(exe).arg(format!("--profile={profile}")).arg(format!("--recover={}",plans[i].0.file_stem().unwrap().to_string_lossy())).spawn();}continue}
+ for url in links.iter().filter(|s|http(s)){let _=proxy.send_event(Msg::Open(url.clone()));}
+ }plans.truncate(1);
+ }
+ for(path,_) in plans{let _=fs::remove_file(path);}return
+}
+"mini"=>{if let Some(size)=mini.take(){win.set_always_on_top(false);win.set_inner_size(size);win.set_min_inner_size(Some(LogicalSize::new(740.,420.)));}
+ else{mini=Some(win.inner_size());win.set_maximized(false);win.set_min_inner_size(Some(LogicalSize::new(360.,240.)));win.set_inner_size(LogicalSize::new(480.,320.));win.set_always_on_top(true);}
+ return}
+"volume"=>{if let Some((id,v))=arg.split_once(' '){
+ if let (Ok(id),Ok(v))=(id.parse::<usize>(),v.parse::<u8>()){if let Some(t)=tabs.get(&id){
+ let v=v.min(100);volumes.insert(id,v);unsafe{if let Ok(media)=t.webview().cast::<ICoreWebView2_8>(){let _=media.SetIsMuted(v==0);}}
+ let _=t.evaluate_script(&format!("document.querySelectorAll('video,audio').forEach(m=>m.volume={v}/100)"));
+ }}
+ }return}
+"prefs" => {
                         if let Ok(v) = serde_json::from_str::<serde_json::Value>(arg) {
                             if v.is_object() {
-                                prefs = v;
+                                prefs = v;shield.set(prefs["shield"].as_bool().unwrap_or(true));
                                 if !private {
                                     let _ = fs::write(&settings, prefs.to_string());
                                 }
@@ -288,8 +426,7 @@ fn main() {
                                 }
                             }
                         }
-                        return;
-                    }
+                        }
                     "resize" => {
                         use tao::window::ResizeDirection::*;
                         let _ = win.drag_resize_window(match arg {
@@ -350,7 +487,12 @@ fn main() {
                         return;
                     }
                     "ready2" => {
-                        let names = fs::read_dir(&ext)
+                        let profiles=fs::read_dir(&profile_dir).into_iter().flatten().flatten().filter_map(|d|d.file_name().to_str()?.strip_prefix("p-").map(str::to_owned)).collect::<Vec<_>>();
+let _=ui.evaluate_script(&format!("setProfile({},{})",json!(profile),json!(profiles)));
+ let wanted=std::env::args().find_map(|a|a.strip_prefix("--recover=").map(str::to_owned));
+ if let Some(wanted)=wanted{recover.retain(|(f,_)|f.file_stem().unwrap().to_string_lossy()==wanted);let _=proxy.send_event(Msg::Command("resumeSession".into()));}
+ else if !recover.is_empty(){let _=ui.evaluate_script(&format!("recovery({})",recover.len()));}
+ let names = fs::read_dir(&ext)
                             .into_iter()
                             .flatten()
                             .flatten()
@@ -368,6 +510,7 @@ fn main() {
                     }
                     "panel" => {
                         overlay = true;
+ let _=ui.evaluate_script(&format!("stats({},{})",blocked.get(),json!(volumes)));
                         let _ = ui.focus();
                         let _ = ui.evaluate_script(&format!(
                             "panel({},{},{scale})",
@@ -383,7 +526,7 @@ fn main() {
                     }
                     "window" | "private" => {
                         if let Ok(exe) = std::env::current_exe() {
-                            let mut c = std::process::Command::new(exe);
+                            let mut c = std::process::Command::new(exe);c.arg(format!("--profile={profile}"));
                             if cmd == "private" || private {
                                 c.arg("--private");
                             }
@@ -461,7 +604,7 @@ fn main() {
                         return;
                     }
                     "quit" => {
-                        *flow = ControlFlow::Exit;
+                        let _=fs::remove_file(&session);let _=fs::remove_file(session.with_extension("lock"));*flow = ControlFlow::Exit;
                         return;
                     }
                     "min" => {
@@ -607,6 +750,14 @@ fn main() {
                 return;
             };
             shortcuts(&t, proxy.clone());
+let events=proxy.clone();
+let changed=webview2_com::SourceChangedEventHandler::create(Box::new(move|web,_|{
+ if let Some(web)=web{let mut value=windows::core::PWSTR::null();unsafe{web.Source(&mut value)?;}
+ let _=events.send_event(Msg::Page(id,webview2_com::take_pwstr(value)));}
+ Ok(())}));
+unsafe{let mut token=0;let _=t.webview().add_SourceChanged(&changed,&mut token);}
+extras.attach(id,&t);
+let _=features::shield(&t,shield.clone(),blocked.clone());
             let _ = t.zoom(scale);
             unsafe {
                 if let Ok(settings) = t
@@ -634,34 +785,24 @@ fn main() {
             split = 0;
         }
         let _ = ui.set_bounds(rect(0., size.height));
-        for (&id, t) in &tabs {
-            let _ = t.set_visible(!overlay && (id == active || id == split));
-            if id == active || id == split {
-                let mut bounds = rect(42., size.height - 42.);
-                if split != 0 {
-                    let w = size.width / 2.;
-                    bounds.position =
-                        wry::dpi::LogicalPosition::new(if id == active { 0. } else { w }, 42.)
-                            .into();
-                    bounds.size = wry::dpi::LogicalSize::new(w, (size.height - 42.).max(1.)).into();
-                }
-                if !win.is_maximized() && win.fullscreen().is_none() {
-                    let w = if split == 0 {
-                        size.width
-                    } else {
-                        size.width / 2.
-                    };
-                    bounds.position =
-                        wry::dpi::LogicalPosition::new(if id == active { 4. } else { w + 4. }, 42.)
-                            .into();
-                    bounds.size =
-                        wry::dpi::LogicalSize::new((w - 8.).max(1.), (size.height - 46.).max(1.))
-                            .into();
-                }
-                let _ = t.set_bounds(bounds);
-            }
-        }
-        let _ = ui.evaluate_script(&format!(
+extras.wake(active);if split!=0{extras.wake(split);}
+let game=prefs["game"].as_bool().unwrap_or(false);
+let left=if prefs["vertical"].as_bool().unwrap_or(false)&&size.width>=740.{190.}else{4.};
+for (&id,t) in &tabs{
+ let visible=id==active||id==split;
+ let _=t.set_visible(!overlay&&visible);
+ if visible||game||was_game{features::suspend(t,!visible&&(extras.sleeping(id)||(game&&!extras.protected(id))));}
+ if visible{
+ let w=(size.width-left-4.)/if split==0{1.}else{2.};
+ let x=if id==active{left}else{w+left};
+ let _=t.set_bounds(Rect{position:wry::dpi::LogicalPosition::new(x,42.).into(),size:wry::dpi::LogicalSize::new((w-2.).max(1.),(size.height-46.).max(1.)).into()});
+ }
+}
+was_game=game;
+if !private{
+ let urls=tabs.values().filter_map(|t|t.url().ok()).filter(|u|http(u)).collect::<Vec<_>>();
+ if urls!=last_snapshot{features::save(&session,&urls);last_snapshot=urls;}
+}        let _ = ui.evaluate_script(&format!(
             "render({active},{},{split})",
             json!(tabs.keys().collect::<Vec<_>>())
         ));

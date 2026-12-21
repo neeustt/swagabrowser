@@ -40,3 +40,16 @@ select{padding:8px;background:var(--panel);border:0;border-radius:8px;color:var(
 body.still *{animation:none!important;transition:none!important}
 .edge{position:fixed;z-index:99}
 #flag{color:var(--accent)}
+#installStore{background:var(--accent);color:#101117;width:auto;padding:0 10px;font-size:12px}
+.card .selected{background:var(--active);box-shadow:inset 2px 0 var(--accent)}
+@media(min-width:740px){
+.vertical nav{position:fixed;inset:42px auto 4px 4px;width:182px;display:flex;flex-direction:column;align-items:stretch;height:auto;padding:6px;overflow:auto;background:var(--bg);z-index:2}
+.vertical nav button,.vertical nav button:first-child,.vertical nav button:last-child{width:100%;max-width:none;text-align:left}
+.vertical main{left:190px}
+}
+@media(max-width:739px){
+header #bar{width:30vw} header button[title="Вперёд"],header button[title="Назад"],header button[title="Обновить"],#flag,#star,header button[title="Настройки"],header button[title="Расширения"]{display:none}
+nav{min-width:28px}aside{width:130px}article{padding:10px}aside button{white-space:normal}
+}
+dialog{max-width:min(550px,90vw);border:1px solid var(--border);border-radius:16px;background:var(--panel);color:var(--fg);padding:24px;line-height:1.55}dialog::backdrop{background:#0008}dialog button:last-child{background:var(--accent);color:#101117}
+#msg:not(:empty){position:fixed;inset:5px auto auto 50%;transform:translateX(-50%);background:var(--active);padding:7px 12px;border-radius:9px;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
