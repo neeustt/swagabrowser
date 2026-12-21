@@ -57,7 +57,9 @@ fn main() {
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
     let ev = EventLoopBuilder::<Msg>::with_user_event().build();
+    use tao::platform::windows::IconExtWindows;
     let win = WindowBuilder::new()
+        .with_window_icon(tao::window::Icon::from_resource(1, None).ok())
         .with_title("swagabrowser")
         .with_inner_size(LogicalSize::new(1150., 780.))
         .with_min_inner_size(LogicalSize::new(740., 420.))
@@ -122,7 +124,11 @@ fn main() {
                         let id = arg.parse().unwrap_or(0);
                         tabs.remove(&id);
                         if active == id {
-                            active = 0
+                            active = tabs
+                                .range(id..)
+                                .next()
+                                .or_else(|| tabs.last_key_value())
+                                .map_or(0, |(&k, _)| k);
                         }
                     }
                     "back" | "forward" => {
@@ -202,11 +208,11 @@ fn main() {
             position: wry::dpi::LogicalPosition::new(0., y).into(),
             size: wry::dpi::LogicalSize::new(size.width, h.max(1.)).into(),
         };
-        let _ = ui.set_bounds(rect(0., if active == 0 { size.height } else { 100. }));
+        let _ = ui.set_bounds(rect(0., if active == 0 { size.height } else { 84. }));
         for (&id, t) in &tabs {
             let _ = t.set_visible(id == active);
             if id == active {
-                let _ = t.set_bounds(rect(100., size.height - 100.));
+                let _ = t.set_bounds(rect(84., size.height - 84.));
             }
         }
         let _ = ui.evaluate_script(&format!(

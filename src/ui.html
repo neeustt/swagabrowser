@@ -1,12 +1,52 @@
 <!doctype html><meta charset=utf-8><html lang=ru>
 <style>
-*{box-sizing:border-box}body{overflow:hidden;margin:0;background:#101117;color:#f6f5fa;font:15px "Segoe UI";height:100vh}header{height:100px;padding:6px 15px;background:#191a22}nav,section{display:flex;align-items:center;gap:6px;height:44px}nav{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}button,input,label{font:inherit;border:0;border-radius:12px;padding:9px 14px;background:#262832;color:inherit;transition:.2s;white-space:nowrap}button,label{cursor:pointer}button:hover,label:hover{background:#414454;transform:translateY(-2px)}button:active{transform:scale(.94)}input{flex:1;min-width:0;outline:none;border:1px solid transparent}input:focus{border-color:#b9ff79;box-shadow:0 0 0 4px #b9ff7914}.on,b{color:#bcff78}.on{background:#34422e}nav button{padding:7px 12px;max-width:205px;text-overflow:ellipsis;overflow:hidden;flex-shrink:0}i{font-style:normal;float:right;margin-left:12px}main{height:calc(100vh - 100px);overflow:auto;background:radial-gradient(ellipse at 75% 0%,#393053,transparent 58%),radial-gradient(ellipse at 0% 100%,#1d3631,transparent 55%);padding:7vh max(8%, (100% - 810px)/2)}h1{font-size:clamp(54px,7vw,92px);letter-spacing:-.07em;margin:0 0 30px}small{color:#b4adcb;letter-spacing:3px}form{display:flex;gap:8px;margin-bottom:26px}form input{padding:18px;background:#ffffff10}form button{background:#bcff78;color:#162111;font-weight:bold}form button:hover{background:#daffb8}p{color:#babacc;line-height:1.6}#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}#list button{text-align:left;overflow:hidden;text-overflow:ellipsis;padding:16px}#list button,form,h1{animation:rise .45s ease-out}#msg{color:#bcff78;font-size:13px}@keyframes rise{from{opacity:0;transform:translateY(12px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#97a6ff;--panel:#1b1d25;--border:#ffffff10}
+body{margin:0;height:100vh;overflow:hidden;background:#101116;color:#eff0fa;font:13px "Segoe UI Variable","Segoe UI",sans-serif}
+header{height:84px;padding:2px 10px 6px;background:#111218;border-bottom:1px solid var(--border)}
+nav,section,form{display:flex;align-items:center;gap:5px}
+nav,section{height:38px}
+nav{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+button,input,label{font:inherit;color:inherit;border:0;border-radius:9px;padding:8px 12px;background:transparent;transition:.18s;white-space:nowrap}
+button,label{cursor:pointer;color:#bbbfcf}
+button:hover,label:hover{background:#ffffff0d;color:white}
+button:active{transform:scale(.94)}
+nav button{flex-shrink:0;max-width:205px;overflow:hidden;text-overflow:ellipsis;padding:7px 12px}
+nav button:first-child{color:var(--accent);font-weight:600}
+nav .on{background:#272938;color:white}
+i{float:right;font-style:normal;padding:0 4px;margin-left:10px;border-radius:5px}
+i:hover{background:#ffffff24}
+input{flex:1;min-width:0;background:var(--panel);outline:none;border:1px solid var(--border)}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #97a6ff11}
+main{height:calc(100vh - 84px);overflow:auto;padding:clamp(35px,15vh,185px) max(6%, (100% - 650px)/2) 32px}
+h1{display:flex;align-items:center;justify-content:center;gap:13px;font-size:34px;font-weight:600;letter-spacing:-1.6px;margin:0 0 27px;animation:rise .36s ease-out}
+form{padding:5px 7px;background:var(--panel);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 40px #0002;animation:rise .45s ease-out}
+form:focus-within{border-color:#97a6ff88}
+form input,form input:focus{background:none;border:none;box-shadow:none;padding:13px;font-size:15px}
+form button{background:var(--accent);color:#101116;font-size:18px}
+form button:hover{background:#b4beff;color:black}
+main section{justify-content:center;gap:10px;margin:15px 0}
+main section>*{background:var(--panel)}
+details{color:#969bab;line-height:1.6;text-align:center}summary{cursor:pointer}
+h3{margin-top:35px;font-weight:500;color:#b9bdcc}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;color:#818798}
+#list button{background:var(--panel);text-align:left;overflow:hidden;text-overflow:ellipsis;padding:14px}
+#list button:hover{background:#282b39}
+#msg{color:var(--accent)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}nav button{transition:background .22s,color .22s,transform .18s,box-shadow .25s}
+nav .on{box-shadow:inset 0 -2px var(--accent)}
+nav .enter{animation:appear .24s ease-out}
+nav .leave{animation:disappear .16s ease-in forwards;pointer-events:none}
+@keyframes appear{from{opacity:0;transform:translateY(10px) scale(.9);max-width:0}}
+@keyframes disappear{to{opacity:0;transform:translateY(-8px);max-width:0;padding-inline:0}}
+@media(prefers-reduced-motion:reduce){nav button{transition:none!important;animation:none!important}}
 </style>
 <header><nav id=tabs></nav><section><button onclick="send('back')">←</button><button onclick="send('forward')">→</button><button onclick="send('reload')">↻</button><input id=bar placeholder="Поиск или адрес" onfocus="this.select()" onkeydown="if(event.key==='Enter')go(this)"><button title="Добавить закладку" onclick="send('save')">☆</button><button onclick="send('home')">Главная</button><span id=msg></span></section></header>
-<main><small>SWAGA / 01</small><h1>swaga<b>browser</b></h1>
-<form onsubmit="go(query);return false"><input autofocus id=query placeholder="Введите адрес или запрос для DuckDuckGo"><button>Открыть ↗</button></form>
+<main><h1><svg width="44" height="44" viewBox="0 0 64 64"><rect x="1" y="1" width="62" height="62" rx="15" fill="#97a6ff"/><path d="M44 17H26C15 17 15 32 26 32H38C49 32 49 47 38 47H20" fill="none" stroke="#11131d" stroke-width="7" stroke-linecap="round"/></svg>swagabrowser</h1>
+<form onsubmit="go(query);return false"><input autofocus id=query placeholder="Введите адрес или запрос для DuckDuckGo"><button>↗</button></form>
 <section><label>↓ Импорт HTML<input hidden type=file accept=".htm,.html" onchange="readFile(this)"></label><button onclick="send('ext')">◇ Расширения</button></section>
-<p>Выберите HTML с закладками Chrome, Brave или Firefox.<br>Для установки расширения добавьте его распакованную папку в Extensions и перезапустите браузер. Используйте только доверенные расширения.</p>
+<details><summary>Как перенести данные и установить расширения?</summary><p>Выберите HTML с закладками Chrome, Brave или Firefox.<br>Для установки расширения добавьте его распакованную папку в Extensions и перезапустите браузер. Используйте только доверенные расширения.</p></details>
 <h3>Закладки</h3><div id=list></div></main>
 <script>
 const send=s=>window.ipc.postMessage(s), urls={}
@@ -19,15 +59,31 @@ function item(parent,title,action,remove){
  btn.append(document.createTextNode(title));btn.onclick=()=>send(action);parent.append(btn);return btn
 }
 function page(id,u){urls[id]=u;render(current,ids)}
+const home=item(tabs,'S  /  swaga','home'),plus=item(tabs,'＋','home'),nodes=new Map()
 function render(id,keys){
- current=id;ids=keys;tabs.replaceChildren()
- item(tabs,'✦  swaga','home').className=id?'':'on'
- for(const k of keys){
- let u=urls[k]||'',host;try{host=new URL(u).host}catch{}
- let btn=item(tabs,host||'Загрузка…','switch '+k,'close '+k);btn.title=u;if(k===id){btn.className='on';btn.scrollIntoView({inline:'nearest',block:'nearest'})}
+ const changed=current!==id
+ current=id;ids=keys
+ home.classList.toggle('on',!id)
+ for(const [k,b] of nodes)if(!keys.includes(k)){
+   nodes.delete(k);delete urls[k];b.disabled=true;b.className='leave'
+   if(matchMedia('(prefers-reduced-motion:reduce)').matches)b.remove()
+   else setTimeout(()=>b.remove(),170)
  }
- item(tabs,'＋','home')
- if(document.activeElement!==bar)bar.value=urls[id]||''
+ for(const k of keys){
+   const u=urls[k]||''
+   let host
+   try{host=new URL(u).host}catch{}
+   let btn=nodes.get(k)
+   if(!btn){
+     btn=item(tabs,' ','switch '+k,'close '+k)
+     nodes.set(k,btn);tabs.insertBefore(btn,plus);btn.classList.add('enter')
+   }
+   btn.lastChild.data=host||'Загрузка…';btn.title=u
+   btn.classList.toggle('on',k===id)
+   if(changed&&k===id)btn.scrollIntoView({inline:'nearest',block:'nearest'})
+ }
+ if(changed||document.activeElement!==bar)bar.value=urls[id]||''
+ if(changed&&!id){query.value='';query.focus()}
 }
 function bookmarks(data,status){
  list.replaceChildren();msg.textContent=status;clearTimeout(timer);timer=setTimeout(()=>msg.textContent='',2600)
@@ -36,4 +92,3 @@ function bookmarks(data,status){
 }
 send('ready')
 </script>
-
