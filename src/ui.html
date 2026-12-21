@@ -41,12 +41,19 @@ nav .leave{animation:disappear .16s ease-in forwards;pointer-events:none}
 @keyframes appear{from{opacity:0;transform:translateY(10px) scale(.9);max-width:0}}
 @keyframes disappear{to{opacity:0;transform:translateY(-8px);max-width:0;padding-inline:0}}
 @media(prefers-reduced-motion:reduce){nav button{transition:none!important;animation:none!important}}
+/*THEME*/
 </style>
-<header><nav id=tabs></nav><section><button onclick="send('back')">←</button><button onclick="send('forward')">→</button><button onclick="send('reload')">↻</button><input id=bar placeholder="Поиск или адрес" onfocus="this.select()" onkeydown="if(event.key==='Enter')go(this)"><button title="Добавить закладку" onclick="send('save')">☆</button><button onclick="send('home')">Главная</button><span id=msg></span></section></header>
-<main><h1><svg width="44" height="44" viewBox="0 0 64 64"><rect x="1" y="1" width="62" height="62" rx="15" fill="#97a6ff"/><path d="M44 17H26C15 17 15 32 26 32H38C49 32 49 47 38 47H20" fill="none" stroke="#11131d" stroke-width="7" stroke-linecap="round"/></svg>swagabrowser</h1>
+<header>
+<button title="Назад" onclick="send('back')">‹</button><button title="Вперёд" onclick="send('forward')">›</button><button title="Обновить" onclick="send('reload')">↻</button>
+<span id=flag></span><nav id=tabs></nav><div id=drag onmousedown="if(!event.button)send('drag')" ondblclick="send('max')"></div>
+<input id=bar placeholder="⌕   Поиск или адрес" onfocus="this.select()" onkeydown="if(event.key==='Enter')go(this)">
+<button id=star title="Закладка · Ctrl+D" onclick="send('save')">☆</button>
+<button title="Расширения" onclick="send('panel extensions')">♧</button><button title="Меню" onclick="send('panel menu')">☰</button><button title="Настройки" onclick="send('panel look')">☷</button>
+<button onclick="send('min')">─</button><button onclick="send('max')">▢</button><button id=exit onclick="send('quit')">×</button></header>
+<span id=msg></span><div id=sheet hidden></div><main><h1><svg width="44" height="44" viewBox="0 0 64 64"><rect x="1" y="1" width="62" height="62" rx="15" fill="#97a6ff"/><path d="M44 17H26C15 17 15 32 26 32H38C49 32 49 47 38 47H20" fill="none" stroke="#11131d" stroke-width="7" stroke-linecap="round"/></svg>swagabrowser</h1>
 <form onsubmit="go(query);return false"><input autofocus id=query placeholder="Введите адрес или запрос для DuckDuckGo"><button>↗</button></form>
-<section><label>↓ Импорт HTML<input hidden type=file accept=".htm,.html" onchange="readFile(this)"></label><button onclick="send('ext')">◇ Расширения</button></section>
-<details><summary>Как перенести данные и установить расширения?</summary><p>Выберите HTML с закладками Chrome, Brave или Firefox.<br>Для установки расширения добавьте его распакованную папку в Extensions и перезапустите браузер. Используйте только доверенные расширения.</p></details>
+<section><label>↓ Импорт закладок<input hidden type=file accept=".htm,.html,.json" onchange="readFile(this)"></label><button onclick="send('panel extensions')">◇ Расширения</button></section>
+<details><summary>Как перенести данные и установить расширения?</summary><p>Выберите HTML или JSON с закладками Chrome, Brave или Firefox.<br>Для установки расширения добавьте его распакованную папку в Extensions и перезапустите браузер. Используйте только доверенные расширения.</p></details>
 <h3>Закладки</h3><div id=list></div></main>
 <script>
 const send=s=>window.ipc.postMessage(s), urls={}
@@ -59,8 +66,8 @@ function item(parent,title,action,remove){
  btn.append(document.createTextNode(title));btn.onclick=()=>send(action);parent.append(btn);return btn
 }
 function page(id,u){urls[id]=u;render(current,ids)}
-const home=item(tabs,'S  /  swaga','home'),plus=item(tabs,'＋','home'),nodes=new Map()
-function render(id,keys){
+const home=item(tabs,'S','home'),plus=item(tabs,'＋','home'),nodes=new Map()
+function render(id,keys,side=secondary){secondary=side;document.querySelector("main").hidden=!!id;
  const changed=current!==id
  current=id;ids=keys
  home.classList.toggle('on',!id)
@@ -76,19 +83,21 @@ function render(id,keys){
    let btn=nodes.get(k)
    if(!btn){
      btn=item(tabs,' ','switch '+k,'close '+k)
+     btn.onmousedown=e=>{if(e.button===1)e.preventDefault()}
+     btn.onauxclick=e=>{if(e.button===1){e.preventDefault();send('close '+k)}}
      nodes.set(k,btn);tabs.insertBefore(btn,plus);btn.classList.add('enter')
    }
-   btn.lastChild.data=host||'Загрузка…';btn.title=u
+   btn.classList.toggle('second',side===k);btn.lastChild.data=host||'Загрузка…';btn.title=u
    btn.classList.toggle('on',k===id)
    if(changed&&k===id)btn.scrollIntoView({inline:'nearest',block:'nearest'})
  }
  if(changed||document.activeElement!==bar)bar.value=urls[id]||''
  if(changed&&!id){query.value='';query.focus()}
 }
-function bookmarks(data,status){
+function bookmarks(data,status){saved=data;
  list.replaceChildren();msg.textContent=status;clearTimeout(timer);timer=setTimeout(()=>msg.textContent='',2600)
  for(const [u,title] of Object.entries(data))item(list,title||u,'go '+u,'remove '+u).title=u
  if(!list.children.length)list.textContent='Нажмите ☆ на открытой странице, чтобы сохранить её здесь.'
 }
-send('ready')
+/*SETTINGS*/
 </script>

@@ -1,0 +1,42 @@
+body{--bg:#0d0e13;--panel:#17191f;--fg:#e7e9ef;--muted:#a1a5b0;--active:#23262e;background:var(--bg);color:var(--fg);font-size:12.5px}
+body.light{color-scheme:light;--bg:#f4f5f8;--panel:#fff;--fg:#20232b;--muted:#515463;--active:#e7eafa;--border:#0001}
+header{height:42px;padding:5px 7px;display:flex;align-items:center;gap:3px;background:var(--bg);border:none}
+header button{padding:0;width:28px;height:29px;font-size:16px;border-radius:7px;flex:none}
+header button:hover,aside button:hover,.card button:hover,#list button:hover{background:var(--active);color:var(--fg)}
+button,label{color:var(--muted)}
+nav{flex:0 1 auto;min-width:100px;height:32px;gap:3px}
+nav button{font-size:12px;width:clamp(110px,13vw,191px);padding:6px 9px;text-align:left;background:transparent}
+nav button:first-child,nav button:last-child{width:28px;display:grid;place-items:center;padding:0;font-size:17px}
+nav .on{background:var(--panel);box-shadow:none;color:var(--fg)}
+nav .second{box-shadow:inset 0 -2px var(--accent)}
+#drag{flex:1;min-width:16px;height:32px}
+#bar{flex:none;width:clamp(170px,25vw,440px);height:31px;background:var(--panel);padding:4px 30px 4px 12px;border-color:transparent;font-size:12px}
+#bar:focus{border-color:var(--accent)}
+#star{margin-left:-34px;color:var(--accent);height:26px}
+#exit:hover{background:#c42b3b;color:white}
+main,#sheet{position:absolute;inset:42px 5px 4px;border-radius:15px 15px 8px 8px;background:var(--panel);height:auto}
+main{padding-top:18vh}form,main section>*,#list button{background:var(--bg)}
+#sheet{overflow:hidden;display:flex;z-index:4}
+#sheet[hidden],main[hidden]{display:none}
+aside{padding:15px 12px;width:230px;background:color-mix(in srgb,var(--panel),var(--bg) 55%);overflow:auto;flex:none}
+aside strong{display:block;margin:4px 10px 18px;font-size:14px}
+aside input{width:100%;margin-bottom:12px;background:var(--bg)}
+aside button,.row{display:flex;align-items:center;gap:10px;width:100%;padding:12px;text-align:left}
+aside .on{background:var(--active);color:var(--fg)}
+article{flex:1;overflow:auto;padding:20px 34px 50px;animation:rise .18s ease}
+h2{font-size:24px;margin:6px 0 22px;letter-spacing:-.6px}
+.card{max-width:760px;background:var(--bg);padding:12px;border-radius:15px;margin-bottom:12px}
+.card button,.card label{background:var(--panel);margin:3px}
+.card p{color:var(--muted);line-height:1.55;padding:0 9px;overflow-wrap:anywhere}
+.card .row{background:none;color:var(--fg);overflow:hidden;white-space:normal;overflow-wrap:anywhere}
+kbd{margin-left:auto;color:var(--muted);font:12px "Segoe UI"}
+#sheet.menu{background:#05060a70;justify-content:flex-end}
+.menu article{max-width:345px;background:var(--panel);padding:6px;box-shadow:-8px 6px 24px #0004}
+.menu .card{padding:4px;background:none;border-bottom:1px solid var(--border);border-radius:0;margin:0}
+.menu .row{padding:8px 10px;margin:0}
+#msg{position:fixed;bottom:15px;left:20px;z-index:8}
+#sheet>button{position:absolute;top:10px;right:18px;font-size:18px}
+select{padding:8px;background:var(--panel);border:0;border-radius:8px;color:var(--fg)}
+body.still *{animation:none!important;transition:none!important}
+.edge{position:fixed;z-index:99}
+#flag{color:var(--accent)}
